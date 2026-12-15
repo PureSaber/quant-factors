@@ -1,5 +1,20 @@
 # quant-factors
 
+## 先算因子，再读筛选报告
+
+按 Install 在独立 Python 3.10 及以上环境中安装后，在仓库根目录运行。随仓输入均为离线样例，输出写到 data 目录。
+
+~~~sh
+quant-factors list --all --json
+quant-factors compute --input tests/fixtures/prices.csv --factors momentum_20d,mean_reversion_z_20d --output data/factors.csv
+quant-factors validate-expressions --expressions configs/expressions.yaml
+quant-factors screen --config configs/screening.yaml
+~~~
+
+计算示例使用单只证券，前段缺值来自预热期。筛选示例另用三只虚构证券、五日行情。打开 data/factor-report.json，查看 coverage 中的 15 行、12 行有效值和 0.8 覆盖率。两份 YAML 分别用于单独校验和完整筛选，修改公式时请同步。样本只演示接口，不能用来判断因子效果。
+
+**Quant Studio**　Notebook 研究环境须安装 quant-factors，SDK 的 factors(frame, names) 调用 compute_factors。完整目录中不同因子族有各自的数据要求。要试自定义公式或分期相关性，参考[筛选接口](docs/research-screening.md)。/durable-research 另需独立的 Pipeline 后台进程和共享快照。
+
 研究可信度升级：接口、使用示例、验收及限制见 [11–20 使用说明](docs/RESEARCH_INTEGRITY_11_20.md)。
 
 Shared factor computation library for PureSaber quant research.
@@ -27,9 +42,9 @@ retains its clipped-return standard-deviation formula for reproducible old runs.
 
 ```bash
 quant-factors list
-quant-factors compute --config configs/example.yaml
-quant-factors validate-expressions --expressions expressions.yaml
-quant-factors screen --config screening.yaml
+quant-factors compute --input tests/fixtures/prices.csv --factors momentum_20d --output data/momentum.csv
+quant-factors validate-expressions --expressions configs/expressions.yaml
+quant-factors screen --config configs/screening.yaml
 ```
 
 自定义研究公式使用受限、因果的表达式语言，并复用内置因子核心。语言、API、增量筛选和中性化对照见[因子研究筛选](docs/research-screening.md)。
