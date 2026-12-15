@@ -1,0 +1,7 @@
+input: configs/panel.csv
+output: data/factor-report.json
+cutoff: '2024-01-09'
+horizons: [1]
+factors: [one_day_change]
+factor_expressions:
+  one_day_change: pct_change(close, 1)

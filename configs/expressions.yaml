@@ -1,0 +1,1 @@
+one_day_change: pct_change(close, 1)
