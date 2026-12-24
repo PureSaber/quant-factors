@@ -36,7 +36,7 @@ def _grouped(frame: pd.DataFrame, columns: tuple[str, ...], compute):
 
 
 def _returns(close: pd.Series) -> pd.Series:
-    return close.pct_change()
+    return close.pct_change(fill_method=None)
 
 
 def _trail_return(frame: pd.DataFrame, horizon: int) -> pd.Series:

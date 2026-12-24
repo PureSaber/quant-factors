@@ -48,7 +48,7 @@ def _window_sums(amplitude: np.ndarray, returns: np.ndarray, window: int, half: 
 def _amplitude_returns(group: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
     previous = group["close"].shift(1).replace(0, np.nan)
     amplitude = ((group["high"] - group["low"]) / previous).to_numpy(dtype=float)
-    returns = group["close"].pct_change().to_numpy(dtype=float)
+    returns = group["close"].pct_change(fill_method=None).to_numpy(dtype=float)
     return _window_sums(amplitude, returns, 20, 10)
 
 
@@ -78,7 +78,7 @@ def _close_to_year_high(frame: pd.DataFrame) -> pd.Series:
 
 def _max_return(frame: pd.DataFrame) -> pd.Series:
     def maximum(group: pd.DataFrame) -> pd.Series:
-        return group["close"].pct_change().rolling(21, min_periods=21).max()
+        return group["close"].pct_change(fill_method=None).rolling(21, min_periods=21).max()
 
     return _per_symbol(frame, maximum)
 
@@ -90,7 +90,7 @@ def _max5_return(frame: pd.DataFrame) -> pd.Series:
         return float(np.partition(window, -5)[-5:].mean())
 
     def maximum(group: pd.DataFrame) -> pd.Series:
-        returns = group["close"].pct_change()
+        returns = group["close"].pct_change(fill_method=None)
         return returns.rolling(21, min_periods=21).apply(average_top, raw=True)
 
     return _per_symbol(frame, maximum)
@@ -129,7 +129,7 @@ def _turnover_vol(frame: pd.DataFrame) -> pd.Series:
 def _market_residuals(group: pd.DataFrame, window: int = 21):
     if "market_return" not in group.columns:
         raise ResearchFactorError("Missing columns: ['market_return']")
-    returns = group["close"].pct_change().to_numpy(dtype=float)
+    returns = group["close"].pct_change(fill_method=None).to_numpy(dtype=float)
     market = group["market_return"].to_numpy(dtype=float)
     ivol = np.full(len(group), np.nan)
     specificity = np.full(len(group), np.nan)
@@ -240,7 +240,7 @@ def _lagged_price_return(frame: pd.DataFrame, *, span: int, skip: int) -> pd.Ser
 
 def _annualized_vol(frame: pd.DataFrame, window: int, *, downside: bool) -> pd.Series:
     def volatility(group: pd.DataFrame) -> pd.Series:
-        returns = group["close"].pct_change()
+        returns = group["close"].pct_change(fill_method=None)
         if downside:
             returns = returns.where(returns < 0, 0.0)
         return returns.rolling(window, min_periods=window).std(ddof=1) * np.sqrt(252)
@@ -258,7 +258,7 @@ def _close_to_year_low(frame: pd.DataFrame) -> pd.Series:
 
 def _max_return_60(frame: pd.DataFrame) -> pd.Series:
     def maximum(group: pd.DataFrame) -> pd.Series:
-        return group["close"].pct_change().rolling(60, min_periods=60).max()
+        return group["close"].pct_change(fill_method=None).rolling(60, min_periods=60).max()
 
     return _per_symbol(frame, maximum)
 
@@ -266,7 +266,14 @@ def _max_return_60(frame: pd.DataFrame) -> pd.Series:
 def _amihud_120(frame: pd.DataFrame) -> pd.Series:
     def illiquidity(group: pd.DataFrame) -> pd.Series:
         traded = (group["close"] * group["volume"]).where(lambda value: value > 0)
-        return group["close"].pct_change().abs().div(traded).rolling(120, min_periods=120).mean()
+        return (
+            group["close"]
+            .pct_change(fill_method=None)
+            .abs()
+            .div(traded)
+            .rolling(120, min_periods=120)
+            .mean()
+        )
 
     return _per_symbol(frame, illiquidity)
 
@@ -289,7 +296,7 @@ def _residual_momentum_12_1(frame: pd.DataFrame) -> pd.Series:
     def momentum(group: pd.DataFrame) -> np.ndarray:
         if "market_return" not in group.columns:
             raise ResearchFactorError("Missing columns: ['market_return']")
-        returns = group["close"].pct_change().to_numpy(dtype=float)
+        returns = group["close"].pct_change(fill_method=None).to_numpy(dtype=float)
         market = group["market_return"].to_numpy(dtype=float)
         values = np.full(len(group), np.nan)
         for end in range(252, len(group)):

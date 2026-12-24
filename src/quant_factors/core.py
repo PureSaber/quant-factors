@@ -62,18 +62,18 @@ def log_momentum(close: pd.Series, window: int = 20) -> pd.Series:
 
 
 def reversal(close: pd.Series, window: int = 5) -> pd.Series:
-    return -close.pct_change(window)
+    return -close.pct_change(window, fill_method=None)
 
 
 def volatility(close: pd.Series, window: int = 20) -> pd.Series:
-    ret = close.pct_change()
+    ret = close.pct_change(fill_method=None)
     return ret.rolling(window).std() * np.sqrt(252)
 
 
 def downside_vol(close: pd.Series, window: int = 20) -> pd.Series:
     """Historical clipped-return standard deviation; retained for reproducibility."""
-    ret = close.pct_change()
-    down = ret.where(ret < 0, 0.0)
+    ret = close.pct_change(fill_method=None)
+    down = ret.clip(upper=0)
     return down.rolling(window).std() * np.sqrt(252)
 
 
@@ -137,7 +137,7 @@ def amihud_amount(return_close: pd.Series, amount: pd.Series, window=20) -> pd.S
 
 
 def amihud_illiq(close: pd.Series, volume: pd.Series, window: int = 20) -> pd.Series:
-    ret = close.pct_change().abs()
+    ret = close.pct_change(fill_method=None).abs()
     dollar_vol = (close * volume).replace(0, np.nan)
     daily = ret / dollar_vol
     return daily.rolling(window).mean()
