@@ -103,6 +103,22 @@ ACADEMIC_FAMILIES: dict[str, tuple[str, ...]] = {
     "earnings_yield_ttm": ("value",),
     "earnings_growth_yoy": ("growth", "profitability"),
     "book_leverage": ("leverage",),
+    "liquidity_log_turnover_60d": ("liquidity",),
+    "liquidity_log_turnover_240d": ("liquidity",),
+    "beta_ew_252d": ("beta",),
+    "short_term_reversal_21d": ("reversal",),
+    "long_term_reversal_504_252": ("reversal",),
+    "seasonality_21d_lag_252": ("seasonality",),
+    "dividend_yield_ttm": ("value", "financing"),
+    "cash_earnings_yield_ttm": ("value",),
+    "market_leverage": ("leverage",),
+    "debt_to_assets": ("leverage",),
+    "sales_growth_yoy": ("growth",),
+    "earnings_variability_1260d": ("quality", "volatility"),
+    "analyst_revision": ("sentiment",),
+    "forward_earnings_yield": ("value",),
+    "expected_growth": ("growth", "sentiment"),
+    "industry_momentum_20d": ("momentum",),
 }
 
 RESEARCH_FAMILIES: dict[str, tuple[str, ...]] = {
