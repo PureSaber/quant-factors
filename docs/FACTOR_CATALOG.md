@@ -1,4 +1,6 @@
-# Factor Catalog
+# 常用因子与输入字段
+
+此表选列常用定义。[完整目录](COMPLETE_CATALOG.md)按运行版本生成。窗口表示公式使用的周期数，计算 N 个连续日收益通常需要 N+1 个价格。
 
 | Factor | Window | Columns required |
 |--------|--------|------------------|
@@ -53,4 +55,4 @@ Tests: `tests/test_momentum.py`, `test_reversal.py`, `test_volatility.py`, `test
 
 ## Families
 
-Every registered factor has one or more labels from `quant_factors.families.FAMILY_DEFINITIONS`. A label names the economic quantity. It does not change the formula or its sign. A close-to-close return through 42 sessions is `reversal`, including default names such as `momentum_20d`. A return of 60 sessions or more is `momentum`. Price-volume patterns keep `technical` and add another label when they also measure a return, volatility, or trading activity. `quant-factors list` prints the labels. `list --json` stays the default registry and does not add labels.
+Every registered factor has one or more labels from `quant_factors.families.FAMILY_DEFINITIONS`. A label names the economic quantity. It does not change the formula or its sign. A close-to-close return through 42 sessions is `reversal`, including default names such as `momentum_20d`. A return of 60 sessions or more is `momentum`. Price-volume patterns keep `technical` and add another label when they also measure a return, volatility, or trading activity. `quant-factors list` prints the labels. `list --json` returns the core registry and does not add labels.

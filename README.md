@@ -1,123 +1,55 @@
 # quant-factors
 
-## 先算因子，再读筛选报告
+给定同一交易日的一组证券，哪些特征能帮助区分它们之后的表现？本库计算因子，检查数据覆盖、预测期和信号之间的重复信息。输出是因子表与筛选报告。选股、持仓和交易成本由下游策略处理。
 
-按 Install 在独立 Python 3.10 及以上环境中安装后，在仓库根目录运行。随仓输入均为离线样例，输出写到 data 目录。
+[查因子](docs/COMPLETE_CATALOG.md) · [动量与低波动实验](docs/momentum-low-volatility.md) · [筛选与自定义公式](docs/research-screening.md) · [接口与维护](docs/interfaces-and-maintenance.md)
+
+## 第一次运行
+
+从仓库根目录开始，使用已激活的独立 Python 环境。项目要求 Python 3.10 及以上，建议用 3.12。安装需要访问依赖源和锁定的 Git 仓库。
 
 ~~~sh
-quant-factors list --all --json
-quant-factors compute --input tests/fixtures/prices.csv --factors momentum_20d,mean_reversion_z_20d --output data/factors.csv
-quant-factors validate-expressions --expressions configs/expressions.yaml
-quant-factors screen --config configs/screening.yaml
+python -m pip install --no-deps -r requirements.lock
+python -m pip install --no-deps --no-build-isolation -e .
+python -m pip check
 ~~~
 
-计算示例使用单只证券，前段缺值来自预热期。筛选示例另用三只虚构证券、五日行情。打开 data/factor-report.json，查看 coverage 中的 15 行、12 行有效值和 0.8 覆盖率。两份 YAML 分别用于单独校验和完整筛选，修改公式时请同步。样本只演示接口，不能用来判断因子效果。
+下面两步可以离线运行。输出写入本仓的 `data/`，重复执行会覆盖同名示例结果。
 
-**Quant Studio**　Notebook 研究环境须安装 quant-factors，SDK 的 factors(frame, names) 调用 compute_factors。完整目录中不同因子族有各自的数据要求。要试自定义公式或分期相关性，参考[筛选接口](docs/research-screening.md)。/durable-research 另需独立的 Pipeline 后台进程和共享快照。
+~~~sh
+python -m quant_factors.cli compute --input tests/fixtures/prices.csv --factors momentum_20d,mean_reversion_z_20d --output data/factors.csv
+python -m quant_factors.cli screen --config configs/screening.yaml
+~~~
 
-研究可信度升级：接口、使用示例、验收及限制见 [11–20 使用说明](docs/RESEARCH_INTEGRITY_11_20.md)。
+| 打开文件 | 应当看到什么 | 说明 |
+|---|---|---|
+| `data/factors.csv` | 22 行，动量有 2 个有效值，均值回归有 3 个 | 单只证券的计算示例。20 日涨幅需要 21 个收盘价 |
+| `data/factor-report.json` | `coverage` 中 15 行、12 行有效、覆盖率 0.8 | 筛选读取[另一份面板](configs/panel.csv)，三只证券各有五天数据，计算单日变化 |
 
-Shared factor computation library for PureSaber quant research.
+第二步的输入由[筛选配置](configs/screening.yaml)指定。找不到文件时先检查工作目录。想看多个预测期和因子增量信息，可运行[八只合成证券的对照实验](docs/momentum-low-volatility.md)。
 
-[完整因子目录](docs/COMPLETE_CATALOG.md)通过 `quant-factors list --all --json` 汇总公开因子入口、输入要求与缓存边界。原有默认目录保留兼容性。
+## 选用哪个入口
 
-## Install
+| 目标 | 命令或接口 | 可用范围 |
+|---|---|---|
+| 查全量目录 | `quant-factors list --all --json` | 查看 `counts`、`interfaces`、字段、预热期和时点要求 |
+| 查核心因子 | `quant-factors list --json` | 与 `core.list_factors()` 对应，供 `compute_factors` 和 Studio Notebook 使用 |
+| 计算日频研究因子 | `quant-factors compute --factors …` 或 `compute_research_factors` | 按名称和表达式计算，显式指定所需因子 |
+| 汇总分钟数据 | `quant_factors.research_factors.compute_minute_factors` | 输入按证券、日期、日内时间排好序的行情 |
+| 检查因子组合 | `quant-factors screen` 或 `factor_report` | 覆盖率、分期 Rank IC、因子相关性、残差和中性化对照 |
+| 生成认证因子表 | [FactorFrame](docs/interfaces-and-maintenance.md) | 使用已验证输入、明确的频率和时点 |
 
-```bash
-python -m pip install --requirement requirements.lock
-python -m pip install --no-deps --no-build-isolation --editable .
-python -m pip check
-```
+以 [118ce22](https://github.com/PureSaber/quant-factors/commit/118ce22e7be11a3af8a1ffb7f301cd238d904761) 为例，完整目录去重后有 **673 个名称**，其中 664 个支持日频面板，9 个使用分钟数据。核心表有 53 项，`compute_factors` 在未指定因子时使用其中 17 项。不同窗口和相近公式可以各占一个名称。
 
-## Usage
+## 如何判断候选因子值得继续研究
 
-`downside_deviation_20d_v2` is the opt-in zero-target downside deviation:
-`sqrt(252 * rolling_mean(min(daily_return, 0)^2))`, using all 20 daily returns.
-It is not part of the default factor set. The historical `downside_vol_20d`
-retains its clipped-return standard-deviation formula for reproducible old runs.
+1. **核对定义。** 从[常用公式](docs/FACTOR_CATALOG.md)查单位、窗口与方向。例如旧版 `turnover_20d` 是平均成交量，真实换手率另见 `turnover_rate_20d_v2`。
+2. **检查样本。** 按日期检查缺失、预热和当时可见的财报。筛选只使用收益终点严格早于截止日的标签。
+3. **比较新信息。** 检查候选信号能否在现有因子之外改善排序，并比较各年份的稳定性。用[滚动验证与多重检验](src/quant_factors/validation.py) 复核批量筛选结果。
+4. **交给策略。** 带上公式版本、时间口径、方向和缺失规则，在下游按同一股票池与费用回放。例如 [A 股多因子选股](https://github.com/PureSaber/a-share-multifactor) 的传统配置使用核心表及A 股仓的特有输入，完整目录中可计算的名称还要经过下游校验。
 
-本版本将QDK固定到`a84c7306a2f3ad6d2f2c90901d6525d091ab49d6`，
-包含共享不可变快照与CAS接口。依赖声明、Python3.10–3.12锁及版本一致性测试
-同步使用该提交；旧发布标签保持原版本。
+## 更多资料
 
-```bash
-quant-factors list
-quant-factors compute --input tests/fixtures/prices.csv --factors momentum_20d --output data/momentum.csv
-quant-factors validate-expressions --expressions configs/expressions.yaml
-quant-factors screen --config configs/screening.yaml
-```
+[财务字段](docs/FINANCIAL_FOUNDATIONS.md) · [持久缓存](docs/persistent-cache.md) · [维护指引](AGENTS.md) · [MIT 许可证](LICENSE)
 
-自定义研究公式使用受限、因果的表达式语言，并复用内置因子核心。语言、API、增量筛选和中性化对照见[因子研究筛选](docs/research-screening.md)。
-
-## M8认证FactorFrame
-
-`compute_factor_frame`是跨资产、全频率认证入口。它不接受调用方直接传入DataFrame或Arrow
-表，只接受`FactorInputRef`，并按layer调用`quant-data-kit` 的
-`load_verified_curated_bars`或`load_verified_normalized_events`工厂。频率、年化周期、因子窗口、
-逐行`as_of`和辅助数据快照都必须显式声明。
-
-```python
-from quant_factors import AsOfSpec, FactorInputRef, compute_factor_frame
-
-frame = compute_factor_frame(
-    input_ref,
-    frequency,
-    factor_specs,
-    as_of=AsOfSpec("source_available_at", None),
-)
-```
-
-冻结测试数据必须使用`compute_factor_frame_from_fixture`，其结果只能标记为
-`fixture-certified`；固定时点重述只能标记为`research-restated`。输出携带完整manifest、
-规范typed-cell envelope、RFC8785逻辑SHA-256和独立Parquet物理SHA-256。认证对象只能由受控
-工厂创建，并会反解Parquet字节与Arrow逻辑表逐字段比对，防止拼接不同运行的物理文件和
-逻辑manifest。正式与fixture认证级别只由已验证输入的真实类型推导，不接受调用方传入scope
-或可导入的令牌。`code_version`只来自干净Git工作树或pip生成的VCS安装元数据中的40位实际
-commit，不预填尚未存在的tag；工作树有未提交修改或无法证明代码来源时拒绝生成认证产物。
-
-外部基本面、FX或参考数据先通过`load_verified_auxiliary_source`从单次读取的Parquet字节
-校验物理hash、Arrow逻辑hash和PIT区间，再参与确定性的双时间选择。
-
-## Factors
-
-- `momentum_20d`
-- `volatility_20d`
-- `mean_reversion_z_20d`
-- `volume_surge_5d`
-
-以上`*_d`名称属于永久保留的`legacy-daily`兼容入口，不能产生M8认证声明。认证因子使用
-`*_p`周期语义，例如`momentum_20p`和`volatility_20p`；`20p`表示同一标的20个已完成period，
-不表示自然日。
-
-## Research validation
-
-The Python API provides ordered expanding/rolling walk-forward splits, interval-overlap purged
-K-fold, embargo windows, feature-availability leakage audits, Benjamini-Hochberg FDR correction,
-probabilistic Sharpe ratio, and fold-stability summaries. Splitters never shuffle observations.
-
-```python
-from quant_factors.validation import purged_kfold_splits, walk_forward_splits
-
-folds = walk_forward_splits(dates, train_size=504, test_size=63, embargo_size=5)
-purged = purged_kfold_splits(sample_times, label_end_times, n_splits=5, embargo_size=5)
-```
-
-## 契约治理与依赖锁定
-
-Windows 的 QDK 数据湖路径包含多级哈希目录。系统未开启长路径时，请使用绝对扩展路径
-（例如 `\\?\F:\quant-data`，网络共享使用 `\\?\UNC\server\share\quant-data`）
-作为数据根目录；仅缩短 pytest 临时根目录仍可能超过 260 字符。测试在 Windows 自动使用
-扩展临时路径，CI 同时运行 Windows 全套测试和原有 Linux 三版本门禁。
-
-本仓库属于`strategy`层，声明消费`standard/v2@2.0.0`。治理元数据位于
-`pyproject.toml`的`[tool.quant-workspace]`，由全栈清单校验；因子输出必须保留
-时间来源和可用时间，PIT审计、walk-forward、purged和embargo验证不能被绕过。
-
-`requirements.lock`精确覆盖运行时、开发和editable构建依赖。CI先按锁文件安装，再以
-`--no-deps --no-build-isolation`安装本仓库editable包；更新锁文件必须同时运行三版本矩阵、ruff、全量测试、branch
-coverage、`pip check`和跨仓清单校验。若发布验证失败，回滚到上一个默认分支提交及
-对应锁文件；不移动旧tag、不改写历史因子产物，也不降低既有PIT测试门禁。
-
-锁文件使用`pip-compile --extra dev --build-deps-for editable --allow-unsafe --strip-extras --constraint requirements-constraints.txt`生成，禁止在锁之外临时解析构建后端。
-`requirements-constraints.txt`只保存Python3.10—3.12共同解析所需的兼容性上界；依赖声明、
-约束和重新生成的锁文件必须作为同一审查单元提交，禁止只手改某个传递依赖版本。
+本版 quant-data-kit 固定提交为 `a84c7306a2f3ad6d2f2c90901d6525d091ab49d6`。复现时对照 [pyproject.toml](pyproject.toml) 和 [requirements.lock](requirements.lock)。
